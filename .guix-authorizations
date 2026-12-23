@@ -1,4 +1,6 @@
 (authorizations
  (version 0)
- (("1CCA 7E8C 883C 8988 F650 F4F9 4D91 DCA3 CE99 3DEA"
-   (name "boogsbunny"))))
+ (("1CCA 7E8C 883C 8988 F650  F4F9 4D91 DCA3 CE99 3DEA"
+   (name "boogsbunny"))
+  ("491A 26A7 A730 9A19 5FE1  DC52 C4A5 1148 E189 2446"
+   (name "boogsbunny-signing"))))
