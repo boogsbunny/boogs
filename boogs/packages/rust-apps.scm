@@ -1,4 +1,4 @@
-(define-module (boogs kanata)
+(define-module (boogs packages rust-apps)
   #:use-module (guix packages)
   #:use-module (guix download)
   #:use-module (guix utils)
@@ -26,4 +26,5 @@
     ;; finds libudev through pkg-config.
     (native-inputs (list pkg-config))
     (inputs (cons eudev
-                  (cargo-inputs 'kanata #:module '(boogs kanata-crates))))))
+                  (cargo-inputs 'kanata
+                                #:module '(boogs packages rust-crates))))))
