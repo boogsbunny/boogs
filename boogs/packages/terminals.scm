@@ -5,10 +5,9 @@
   #:use-module (guix gexp)
   #:use-module (guix build-system zig)
   #:use-module ((guix licenses) #:prefix license:)
-  #:use-module (gnu packages base)
   #:use-module (gnu packages compression)
   #:use-module (gnu packages fontutils)
-  #:use-module (gnu packages gl)
+  #:use-module (gnu packages gettext)
   #:use-module (gnu packages glib)
   #:use-module (gnu packages gnome)
   #:use-module (gnu packages gtk)
@@ -16,433 +15,321 @@
   #:use-module (gnu packages image)
   #:use-module (gnu packages ncurses)
   #:use-module (gnu packages pkg-config)
-  #:use-module (gnu packages regex)
-  #:use-module (gnu packages vulkan)
-  #:use-module (gnu packages xml)
-  #:use-module (gnu packages xorg))
+  #:use-module (gnu packages xorg)
+  #:use-module (gnu packages zig)
+  #:use-module (ice-9 match))
+
+(define (ghostty-dependency zig-hash guix-hash file)
+  "Return ZIG-HASH and the origin of FILE, with GUIX-HASH, on Ghostty's
+dependency mirror."
+  (list zig-hash
+        (origin
+          (method url-fetch)
+          (uri (string-append "https://deps.files.ghostty.org/" file))
+          (sha256 (base32 guix-hash)))))
+
+(define ghostty-zig-dependencies
+  ;; Every package in Ghostty's build.zig.zon.json, keyed by its Zig hash.
+  (list
+   (ghostty-dependency
+    "N-V-__8AANT61wB--nJ95Gj_ctmzAtcjloZ__hRqNw5lC1Kr"
+    "18xsf0zisr9q8xqa8g3kh4qkqb9rrikkvqiyhmwzc9h9w00cbzlb"
+    "DearBindings_v0.17_ImGui_v1.92.5-docking.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AALw2uwF_03u4JRkZwRLc3Y9hakkYV7NKRR9-RIZJ"
+    "1nbadlml3r982bz1wyp17w33hngzkb07f47nrrk0g68s7na9ijkc"
+    "breakpad-b99f444ba5f6b98cac261cbb391d8766b34a5918.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAIrfdwARSa-zMmxWwFuwpXf1T3asIN7s5jqi9c1v"
+    "0mcarq6v9k7k9a8is23vq9as0niv0hbagwdabknaq6472n9dv8iv"
+    "fontconfig-2.14.2.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAKLKpwC4H27Ps_0iL3bPkQb-z6ZVSrB-x_3EEkub"
+    "035r5bypzapa1x7za7lpvpkz58fxynz4anqzbk8705hmspsh2wj2"
+    (string-append
+     "freetype-"
+     "1220b81f6ecfb3fd222f76cf9106fecfa6554ab07ec7fdc4124b9bb063ae2adf969d"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AADcZkgn4cMhTUpIz6mShCKyqqB-NBtf_S2bHaTC-"
+    "1dqq2ln01mfwr4gblvy0cyvarbqnv09ml5sdhksdlw1xb4ym0669"
+    "gettext-0.24.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AABzkUgISeKGgXAzgtutgJsZc0-kkeqBBscJgMkvy"
+    "1dcpm70fhxk07vk37f5l0hb9gxfv6pjgbqskk8dfbcwwa2xyv8hl"
+    (string-append
+     "glslang-"
+     "12201278a1a05c0ce0b6eb6026c65cd3e9247aa041b1c260324bf29cee559dd23ba1"
+     ".tar.gz"))
+   (ghostty-dependency
+    "gobject-0.3.0-Skun7ANLnwDvEfIpVmohcppXgOvg_I6YOJFmPIsKfXk-"
+    "0j0csvsyvp0193mpkdp25s14kargppmdyslbhi5qw788y0347gfr"
+    "gobject-2025-11-08-23-1.tar.zst")
+   (ghostty-dependency
+    "N-V-__8AALiNBAA-_0gprYr92CjrMj1I5bqNu0TSJOnjFNSr"
+    "12396gx723ybgq1xp9i02257hsmzqhb5z9b39xdyypha4s0l4a4q"
+    "gtk4-layer-shell-1.1.0.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAG02ugUcWec-Ndp-i7JTsJ0dgF8nnJRUInkGLG7G"
+    "16rb7aazy36pj3xrjy149dd90j9yv7q5jnqx5kz2air1zsx52qzi"
+    "harfbuzz-11.0.0.tar.xz")
+   (ghostty-dependency
+    "N-V-__8AAGmZhABbsPJLfbqrh6JTHsXhY6qCaLAQyx25e0XE"
+    "04m21b46h6c4x099r9qb720ql9llpzz8yq3k94i8zq7l7s4zim47"
+    "highway-66486a10623fa0d72fe91260f96c892e41aceb06.tar.gz")
+   (list "N-V-__8AAEbOfQBnvcFcCX2W5z7tDaN8vaNZGamEQtNOe0UI"
+         (origin
+           (method url-fetch)
+           (uri (string-append
+                 "https://github.com/ocornut/imgui/archive/refs/tags/"
+                 "v1.92.5-docking.tar.gz"))
+           (sha256
+            (base32
+             "1jzr65gpx4mqfcdbnf2rm2kd20jmj9whwdb7x1df3wvmih7c45n8"))))
+   (ghostty-dependency
+    "N-V-__8AABVbAwBwDRyZONfx553tvMW8_A2OKUoLzPUSRiLF"
+    "1zd81af7hjnyfq3dypl3xg9bd5mkh2r01m89jsv4m08cdaw0n80l"
+    "ghostty-themes-release-20260216-151611-fc73ce3.tgz")
+   (ghostty-dependency
+    "N-V-__8AAIC5lwAVPJJzxnCAahSvZTIlG-HhtOvnM1uh-66x"
+    "1i2w213919avi0apgbw720wqy0z46a89bwv3b65hkbc2icg6jyn5"
+    "JetBrainsMono-2.304.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAJrvXQCqAT8Mg9o_tk6m0yf5Fz-gCNEOKLyTSerD"
+    "0fm0y7543w2gx5sz3zg9i46x1am51c77a554r0zqwpphdjs9bk7y"
+    (string-append
+     "libpng-"
+     "1220aa013f0c83da3fb64ea6d327f9173fa008d10e28bc9349eac3463457723b1c66"
+     ".tar.gz"))
+   (ghostty-dependency
+    "libxev-0.0.0-86vtc4IcEwCqEYxEYoN_3KXmc6A9VLcm22aVImfvecYs"
+    "1mvx91wn7499xfx76fxijq4x66x1g5yk4cpr52hii9g4jrmyl0v0"
+    "libxev-34fa50878aec6e5fa8f532867001ab3c36fae23e.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAG3RoQEyRC2Vw7Qoro5SYBf62IHn3HjqtNVY6aWK"
+    "05b2kbccbkb5pkizwx2s170lcqvaj7iqjr5injsl5sry5sg0aa3c"
+    "libxml2-2.11.5.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAMVLTABmYkLqhZPLXnMl-KyN38R8UVYqGrxqO26s"
+    "010d7gkv359qg555d89i4hhgb56c8f69kw5jsx4f5gflaswx2r0i"
+    "NerdFontsSymbolsOnly-3.4.0.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAHjwMQDBXnLq3Q2QhaivE0kE2aD138vtX2Bq1g7c"
+    "187jk4fxdkzc0wrcx4kdy4v6p1snwmv8r97i1d68yi3q5qha26h0"
+    (string-append
+     "oniguruma-"
+     "1220c15e72eadd0d9085a8af134904d9a0f5dfcbed5f606ad60edc60ebeccd9706bb"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AADYiAAB_80AWnH1AxXC0tql9thT-R-DYO1gBqTLc"
+    "06pi3f3lhyxfzczhwrc2b4n0jhhzydbz96qlpw12a24is0b3ps2m"
+    (string-append
+     "pixels-"
+     "12207ff340169c7d40c570b4b6a97db614fe47e0d83b5801a932dcd44917424c8806"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AAKYZBAB-CFHBKs3u4JkeiT4BMvyHu3Y5aaWF3Bbs"
+    "0hgl1p173pxs50z1p6mjjzcqssn44aq0ip166k56p3nd98hvln2w"
+    (string-append
+     "plasma_wayland_protocols-"
+     "12207e0851c12acdeee0991e893e0132fc87bb763969a585dc16ecca33e88334c566"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AAPlZGwBEa-gxrcypGBZ2R8Bse4JYSfo_ul8i2jlG"
+    "1pqqqcin8nw398rvn187dfqlab4vikdssiry14qqs6nnr1y4kiia"
+    (string-append
+     "sentry-"
+     "1220446be831adcca918167647c06c7b825849fa3fba5f22da394667974537a9c77e"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AANb6pwD7O1WG6L5nvD_rNMvnSc9Cpg1ijSlTYywv"
+    "1qspcsx56v0mddarb6f05i748wsl2ln3d8863ydsczsyqk7nyaxm"
+    (string-append
+     "spirv_cross-"
+     "1220fb3b5586e8be67bc3feb34cbe749cf42a60d628d2953632c2f8141302748c8da"
+     ".tar.gz"))
+   (ghostty-dependency
+    "N-V-__8AAHffAgDU0YQmynL8K35WzkcnMUmBVQHQ0jlcKpjH"
+    "1ksrdf7dy4csazhddi64xahks8jzf4r8phgkjg9hfxp722iniipz"
+    (string-append
+     "utfcpp-"
+     "1220d4d18426ca72fc2b7e56ce47273149815501d0d2395c2a98c726b31ba931e641"
+     ".tar.gz"))
+   (list "uucode-0.1.0-ZZjBPj96QADXyt5sqwBJUnhaDYs_qBeeKijZvlRa0eqM"
+         (origin
+           (method git-fetch)
+           (uri (git-reference
+                 (url "https://github.com/jacobsandlund/uucode")
+                 (commit "5f05f8f83a75caea201f12cc8ea32a2d82ea9732")))
+           (file-name (git-file-name "uucode" "0.1.0"))
+           (sha256
+            (base32
+             "1zrdyhnqs0v46qasxb2kwd7694j8r8z6w4zlnfp42x8j6kwy2wxh"))))
+   (ghostty-dependency
+    "uucode-0.2.0-ZZjBPqZVVABQepOqZHR7vV_NcaN-wats0IB6o-Exj6m9"
+    "15az8qzp0rg5qj8ma0dam9j8jbf4wwb7wxsiq3iymmlb9w7yxayh"
+    "uucode-0.2.0-ZZjBPqZVVABQepOqZHR7vV_NcaN-wats0IB6o-Exj6m9.tar.gz")
+   (ghostty-dependency
+    "vaxis-0.5.1-BWNV_LosCQAGmCCNOLljCIw6j6-yt53tji6n6rwJ2BhS"
+    "1xlf12dlzda0z4d3svq0qibvfgqzkrv4igg6qqg58nwwr0mk6wif"
+    "vaxis-7dbb9fd3122e4ffad262dd7c151d80d863b68558.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAKrHGAAs2shYq8UkE6bGcR1QJtLTyOE_lcosMn6t"
+    "03f574n5w0y6glr7lf8xjd71844qh8kxxb1s3zjpfxj3ivb92hga"
+    "wayland-9cb3d7aa9dc995ffafdbdef7ab86a949d0fb0e7d.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAKw-DAAaV8bOAAGqA0-oD7o-HNIlPFYKRXSPT03S"
+    "1y1h0pmql53x6ixbsycgkzxlxsxqs9fkps754c7ycx8vx3fwmvaw"
+    "wayland-protocols-258d8f88f2c8c25a830c6316f87d23ce1a0f12d9.tar.gz")
+   (ghostty-dependency
+    "N-V-__8AAAzZywE3s51XfsLbP9eyEw57ae9swYB9aGB6fCMs"
+    "04qwpr8c4xjla4skwb1fpvkjc0c611qhbhz9xp3c9rlnpq5d4k4y"
+    (string-append
+     "wuffs-"
+     "122037b39d577ec2db3fd7b2130e7b69ef6cc1807d68607a7c232c958315d381b5cd"
+     ".tar.gz"))
+   (ghostty-dependency
+    "z2d-0.10.0-j5P_Hu-6FgBsZNgwphIqh17jDnj8_yPtD8yzjO6PpHRQ"
+    "1xwpcw2awxf2r1kz27m0j4pzpi5g92gd1i2mzqvhkvnmxyi1vwk9"
+    "z2d-0.10.0-j5P_Hu-6FgBsZNgwphIqh17jDnj8_yPtD8yzjO6PpHRQ.tar.gz")
+   (ghostty-dependency
+    "zf-0.10.3-OIRy8RuJAACKA3Lohoumrt85nRbHwbpMcUaLES8vxDnh"
+    "0s25gjvp7rns1l52jvgbd7aakndlvfs5xh9b4wk9wkphia95s09v"
+    "zf-3c52637b7e937c5ae61fd679717da3e276765b23.tar.gz")
+   (ghostty-dependency
+    "zig_js-0.0.0-rjCAV-6GAADxFug7rDmPH-uM_XcnJ5NmuAMJCAscMjhi"
+    "18vkzib7xgvk4g1xk18070w3yfg9kjnqc0q9p029blqmc3jih82c"
+    "zig_js-04db83c617da1956ac5adc1cb9ba1e434c1cb6fd.tar.gz")
+   (ghostty-dependency
+    "zig_objc-0.0.0-Ir_Sp5gTAQCvxxR7oVIrPXxXwsfKgVP7_wqoOQrZjFeK"
+    "1k4fq05brsm799qpkxbwcq1dgs5jyc4hkcrcfb6nyd95frrsz16x"
+    "zig_objc-f356ed02833f0f1b8e84d50bed9e807bf7cdc0ae.tar.gz")
+   (ghostty-dependency
+    "wayland-0.5.0-dev-lQa1khrMAQDJDwYFKpdH3HizherB7sHo5dKMECfvxQHe"
+    "0khjg5q1z1d4sgnyhfjqzb8c6wizx79p3gz343sjgmfhbrrnn52g"
+    "zig_wayland-1b5c038ec10da20ed3a15b0b2a6db1c21383e8ea.tar.gz")
+   (list "zigimg-0.1.0-8_eo2vHnEwCIVW34Q14Ec-xUlzIoVg86-7FU2ypPtxms"
+         (origin
+           (method url-fetch)
+           (uri (string-append
+                 "https://github.com/ivanstepanovftw/zigimg/archive/"
+                 "d7b7ab0ba0899643831ef042bd73289510b39906.tar.gz"))
+           (sha256
+            (base32
+             "0ly53dd3pj8hl3kkf3h8x4dw79yb7riwj9qc9da18mdkl9mxf7ic"))))
+   (ghostty-dependency
+    "N-V-__8AAB0eQwD-0MdOEBmz7intriBReIsIDNlukNVoNu6o"
+    "0p6h2i9ajdp46lckdpibfqy4vz5nh5r22bqq96mp41k0ydiqis0p"
+    (string-append
+     "zlib-"
+     "1220fed0c74e1019b3ee29edae2051788b080cd96e90d56836eea857b0b966742efb"
+     ".tar.gz"))))
 
 (define-public ghostty
-  (let* ((version "1.0.1")
-         (commit (string-append "v" version)))
-    (package
-      (name "ghostty")
-      (version version)
-      (source
-       (origin
-         (method git-fetch)
-         (uri (git-reference
-               (url "https://github.com/ghostty-org/ghostty")
-               (commit commit)))
-         (file-name (git-file-name name version))
-         (sha256
-          (base32
-           "05czkg0f6ixjgabi6w1wa8jklr345crbihmci8lidy0bx8swa986"))))
-      (build-system zig-build-system)
-      (arguments
-       (list #:tests? #f
-             #:install-source? #f
-             #:zig-release-type "fast"
-             #:zig-build-flags
-             #~(list "-Dcpu=baseline"
-                     "--prefix"
-                     "."
-                     "--system"
-                     (string-append (getenv "TMPDIR") "/source/zig-cache")
-                     "--search-prefix"
-                     (ungexp (this-package-input "libadwaita"))
-                     "--search-prefix"
-                     (string-append (getenv "TMPDIR") "/source/bzip2"))
-             #:modules
-             '((guix build zig-build-system)
-               (guix build utils)
-               (ice-9 match))
-             #:phases
-             #~(modify-phases %standard-phases
-                 (replace 'unpack-dependencies
-                   (lambda _
-                     (mkdir-p "bzip2/lib")
-                     (symlink
-                      (string-append #$(this-package-input "bzip2")
-                                     "/lib/libbz2.so")
-                      "bzip2/lib/libbzip2.so")))
-                 (add-after 'install 'fix-terminfo
-                   (lambda _
-                     (let* ((tic (string-append #$(this-package-native-input "ncurses") "/bin/tic"))
-                            (terminfo-dir (string-append #$output "/share/terminfo"))
-                            (terminfo-ghostty (string-append terminfo-dir "/ghostty.terminfo")))
-                       (invoke tic "-x" "-s" "-o" terminfo-dir terminfo-ghostty))))
-                 (add-after 'unpack 'unpack-zig
-                   (lambda _
-                     (for-each
-                      (match-lambda
-                        ((dst src)
-                         (let* ((dest (string-append "zig-cache/" dst)))
-                           (mkdir-p dest)
-                           (if (string-contains src ".tar.gz")
-                               (invoke "tar" "-xf" src "-C" dest "--strip-components=1")
-                               (copy-recursively src dest)))))
-                      `(("12200df4ebeaed45de26cb2c9f3b6f3746d8013b604e035dae658f86f586c8c91d2f"
-                         #$(origin
-                             (method git-fetch)
-                             (uri (git-reference
-                                   (url "https://github.com/rockorager/libvaxis")
-                                   (commit "6d729a2dc3b934818dffe06d2ba3ce02841ed74b")))
-                             (file-name "vaxis")
-                             (sha256
-                              (base32 "157lcj4xc1xavy0k04wmbklc3j28mmnyy3fpah2h9qdjy3sznmvw"))))
-                        ("1220c72c1697dd9008461ead702997a15d8a1c5810247f02e7983b9f74c6c6e4c087"
-                         #$(origin
-                             (method git-fetch)
-                             (uri (git-reference
-                                   (url "https://github.com/rockorager/libvaxis")
-                                   (commit "dc0a228a5544988d4a920cfb40be9cd28db41423")))
-                             (file-name "vaxis")
-                             (sha256
-                              (base32 "1cnc82d5rm1iy1nzr6b75w4ffx70r5qi17m9dsjm5xy0xa67hqs1"))))
-                        ("1220dd654ef941fc76fd96f9ec6adadf83f69b9887a0d3f4ee5ac0a1a3e11be35cf5"
-                         #$(origin
-                             (method git-fetch)
-                             (uri (git-reference
-                                   (url "https://github.com/zigimg/zigimg")
-                                   (commit "3a667bdb3d7f0955a5a51c8468eac83210c1439e")))
-                             (file-name "zigimg")
-                             (sha256
-                              (base32 "1ajcy7gawy3i98gpj07m9m6lqd089jl1kgskj4i0wypjgmhggdx0"))))
-                        ("1220edc3b8d8bedbb50555947987e5e8e2f93871ca3c8e8d4cc8f1377c15b5dd35e8"
-                         #$(origin
-                             ; "zf"
-                             (method url-fetch)
-                             (uri "https://github.com/natecraddock/zf/archive/ed99ca18b02dda052e20ba467e90b623c04690dd.tar.gz")
-                             (sha256
-                              (base32 "1wgbw7x3mfpgijnqgi6q1xa56lp8lzzm1gh8npdzhhfmip4yp0py"))))
-                        ("12206029de146b685739f69b10a6f08baee86b3d0a5f9a659fa2b2b66c9602078bbf"
-                         #$(origin
-                             ; "libxev"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/libxev/archive/db6a52bafadf00360e675fefa7926e8e6c0e9931.tar.gz")
-                             (sha256
-                              (base32 "1m50rgpy5h1fgp4p3h12na2w0c8kjqwcid7x6qip4rp48z1gjr70"))))
-                        ("12206ed982e709e565d536ce930701a8c07edfd2cfdce428683f3f2a601d37696a62"
-                         #$(origin
-                             ; "mach_glfw"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/mach-glfw/archive/37c2995f31abcf7e8378fba68ddcf4a3faa02de0.tar.gz")
-                             (sha256
-                              (base32 "1nghcw6hj2dnwvl7sfhpxz0kwjk4nvqmq5cfb63z1wqjcnywh58y"))))
-                        ("1220e17e64ef0ef561b3e4b9f3a96a2494285f2ec31c097721bf8c8677ec4415c634"
-                         #$(origin
-                             ; "zig_objc"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/zig-objc/archive/9b8ba849b0f58fe207ecd6ab7c147af55b17556e.tar.gz")
-                             (sha256
-                              (base32 "1m0z955wwyiwg5rnlsw0f3a2pllpxxgzygf8msrppnwk3mpciq8z"))))
-                        ("12205a66d423259567764fa0fc60c82be35365c21aeb76c5a7dc99698401f4f6fefc"
-                         #$(origin
-                             ; "zig_js"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/zig-js/archive/d0b8b0a57c52fbc89f9d9fecba75ca29da7dd7d1.tar.gz")
-                             (sha256
-                              (base32 "0gaqqfb125pj62c05z2cpzih0gcm3482cfln50d41xf2aq4mw8vz"))))
-                        ("12204bce50526caa10ab3a4b3666b96c23c6b3eaf7eaa7b0cd402034b60a9a6d7eb4"
-                         #$(origin
-                             ; "ziglyph"
-                             (method url-fetch)
-                             (uri "https://deps.files.ghostty.org/ziglyph-b89d43d1e3fb01b6074bc1f7fc980324b04d26a5.tar.gz")
-                             (sha256
-                              (base32 "1ngkyc81gqqfkgccxx4hj4w4kb3xk0ng7z73bwihbwbdw7rvvivj"))))
-                        ("1220061d44ec37e6a240b31061c87cece7026d3dde885125e670f0f2d2811f40c122"
-                         #$(origin
-                             ; "cimgui"
-                             (method url-fetch)
-                             (uri "https://github.com/ocornut/imgui/archive/e391fe2e66eb1c96b1624ae8444dc64c23146ef4.tar.gz")
-                             (sha256
-                              (base32 "0q3qxycyl0z64mxf5j24c0g0yhif3mi7qf183rwan4fg0hgd0px0"))))
-                        ("12207a40cc01f66b8c52cbb76afb5b6283fea3da31dca6e4e8d18138335fadc3bb23"
-                         #$(origin
-                             ; "fontconfig"
-                             (method url-fetch)
-                             (uri "https://deps.files.ghostty.org/fontconfig-2.14.2.tar.gz")
-                             (sha256
-                              (base32 "0mcarq6v9k7k9a8is23vq9as0niv0hbagwdabknaq6472n9dv8iv"))))
-                        ("1220f1477c6fa679e0dc687894b2a3dac7b8ac93d0f41281ab7f90464699a7706823"
-                         #$(origin
-                             ; "freetype"
-                             (method url-fetch)
-                             (uri "https://github.com/freetype/freetype/archive/refs/tags/VER-2-13-2.tar.gz")
-                             (sha256
-                              (base32 "035r5bypzapa1x7za7lpvpkz58fxynz4anqzbk8705hmspsh2wj2"))))
-                        ("12206a836ac8a36e16e2aeeb5e0f728f9d1e3788908f07dc87e8eb65f2ed515bff99"
-                         #$(origin
-                             ; "harfbuzz"
-                             (method url-fetch)
-                             (uri "https://github.com/harfbuzz/harfbuzz/archive/refs/tags/8.4.0.tar.gz")
-                             (sha256
-                              (base32 "0mk574w6i1zb4454iawvvhsns0hkh80px36fs559819vh64s074z"))))
-                        ("1220ed91fa4ba9349e07733e67d6f3b0bece14636fc593954cedcca7c79d316cd62f"
-                         #$(origin
-                             ; "highway"
-                             (method url-fetch)
-                             (uri "https://github.com/google/highway/archive/refs/tags/1.1.0.tar.gz")
-                             (sha256
-                              (base32 "1jgpcqc3s6z8qjy7ghy4089p9wp3fd188w7ck05yg25m752qnjim"))))
-                        ("1220a1a2a91d0bf09bb12f2bc82a57ff04fa326eed303f5ccdeb665c152f2ade0fe5"
-                         #$(origin
-                             ; "libpng"
-                             (method url-fetch)
-                             (uri "https://github.com/glennrp/libpng/archive/refs/tags/v1.6.43.tar.gz")
-                             (sha256
-                              (base32 "0fm0y7543w2gx5sz3zg9i46x1am51c77a554r0zqwpphdjs9bk7y"))))
-                        ("122033bb26ba72ff93251e11a3e95f47ea2b714651fb85896756d03126be6f1442fe"
-                         #$(origin
-                             ; "oniguruma"
-                             (method url-fetch)
-                             (uri "https://github.com/kkos/oniguruma/archive/refs/tags/v6.9.9.tar.gz")
-                             (sha256
-                              (base32 "187jk4fxdkzc0wrcx4kdy4v6p1snwmv8r97i1d68yi3q5qha26h0"))))
-                        ("122035462ad51b06d93f1b322092e5edbda3ca9f5c4447148d0cd9dda975f71d742d"
-                         #$(origin
-                             ; "sentry"
-                             (method url-fetch)
-                             (uri "https://github.com/getsentry/sentry-native/archive/refs/tags/0.7.8.tar.gz")
-                             (sha256
-                              (base32 "1pqqqcin8nw398rvn187dfqlab4vikdssiry14qqs6nnr1y4kiia"))))
-                        ("1220d4d18426ca72fc2b7e56ce47273149815501d0d2395c2a98c726b31ba931e641"
-                         #$(origin
-                             ; "utfcpp"
-                             (method url-fetch)
-                             (uri "https://github.com/nemtrif/utfcpp/archive/refs/tags/v4.0.5.tar.gz")
-                             (sha256
-                              (base32 "1ksrdf7dy4csazhddi64xahks8jzf4r8phgkjg9hfxp722iniipz"))))
-                        ("1220de0ea53b73c622c189e07734f4b69b4758b22ae1a2913a6ad38275d768194495"
-                         #$(origin
-                             ; "wuffs"
-                             (method url-fetch)
-                             (uri "https://github.com/google/wuffs/archive/refs/tags/v0.4.0-alpha.8.tar.gz")
-                             (sha256
-                              (base32 "0i7k5ffigicibrv2kw3psng0awz308wk9bpdgmgrcfm2hqlyjxrz"))))
-                        ("12204f748d3be31b2827ecde760c50575a64e434c140dad85987f2ccfc3275419a72"
-                         #$(origin
-                             ; "zlib"
-                             (method url-fetch)
-                             (uri "https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz")
-                             (sha256
-                              (base32 "0p6h2i9ajdp46lckdpibfqy4vz5nh5r22bqq96mp41k0ydiqis0p"))))
-                        ("1220c99ca13f2a9716cdb0f4f6ac71522eae92b73b44b7692c87df951bcef51808b5"
-                         #$(origin
-                             ; "glslang"
-                             (method url-fetch)
-                             (uri "https://github.com/KhronosGroup/glslang/archive/refs/tags/14.2.0.tar.gz")
-                             (sha256
-                              (base32 "1dcpm70fhxk07vk37f5l0hb9gxfv6pjgbqskk8dfbcwwa2xyv8hl"))))
-                        ("122084b1e02a96693a540b2f9c9dbf55fbfd188e262b94d5a2ab4770d5b6d0ba5c59"
-                         #$(origin
-                             ; "spirv_cross"
-                             (method url-fetch)
-                             (uri "https://github.com/KhronosGroup/SPIRV-Cross/archive/476f384eb7d9e48613c45179e502a15ab95b6b49.tar.gz")
-                             (sha256
-                              (base32 "1qspcsx56v0mddarb6f05i748wsl2ln3d8863ydsczsyqk7nyaxm"))))
-                        ("1220c48facc56a6ae59edd98fcda7789fb457dee41eff875ee3fe84f51fc64c5aab6"
-                         #$(origin
-                             ; "iterm2_themes"
-                             (method url-fetch)
-                             (uri "https://github.com/mbadolato/iTerm2-Color-Schemes/archive/d6c42066b3045292e0b1154ad84ff22d6863ebf7.tar.gz")
-                             (sha256
-                              (base32 "1xqg9j1pfzc1k6dv5pvypjvwn47crk9l1gdlnh168ghfz7faraxk"))))
-                        ("12201f0d542e7541cf492a001d4d0d0155c92f58212fbcb0d224e95edeba06b5416a"
-                         #$(origin
-                             ; "z2d"
-                             (method url-fetch)
-                             (uri "https://github.com/vancluever/z2d/archive/4638bb02a9dc41cc2fb811f092811f6a951c752a.tar.gz")
-                             (sha256
-                              (base32 "1xsxh7xkyl7c9n75840chg7a6hs0gqcr155g1mrgbzjfhkkhji9z"))))
-                        ("1220bc6b9daceaf7c8c60f3c3998058045ba0c5c5f48ae255ff97776d9cd8bfc6402"
-                         #$(origin
-                             ; "imgui"
-                             (method url-fetch)
-                             (uri "https://github.com/ocornut/imgui/archive/e391fe2e66eb1c96b1624ae8444dc64c23146ef4.tar.gz")
-                             (sha256
-                              (base32 "0q3qxycyl0z64mxf5j24c0g0yhif3mi7qf183rwan4fg0hgd0px0"))))
-                        ("12201149afb3326c56c05bb0a577f54f76ac20deece63aa2f5cd6ff31a4fa4fcb3b7"
-                         #$(origin
-                             ; "fontconfig"
-                             (method url-fetch)
-                             (uri "https://deps.files.ghostty.org/fontconfig-2.14.2.tar.gz")
-                             (sha256
-                              (base32 "0mcarq6v9k7k9a8is23vq9as0niv0hbagwdabknaq6472n9dv8iv"))))
-                        ("122032442d95c3b428ae8e526017fad881e7dc78eab4d558e9a58a80bfbd65a64f7d"
-                         #$(origin
-                             ; "libxml2"
-                             (method url-fetch)
-                             (uri "https://github.com/GNOME/libxml2/archive/refs/tags/v2.11.5.tar.gz")
-                             (sha256
-                              (base32 "05b2kbccbkb5pkizwx2s170lcqvaj7iqjr5injsl5sry5sg0aa3c"))))
-                        ("1220fb3b5586e8be67bc3feb34cbe749cf42a60d628d2953632c2f8141302748c8da"
-                         #$(origin
-                             ; "spirv_cross"
-                             (method url-fetch)
-                             (uri "https://github.com/KhronosGroup/SPIRV-Cross/archive/476f384eb7d9e48613c45179e502a15ab95b6b49.tar.gz")
-                             (sha256
-                              (base32 "1qspcsx56v0mddarb6f05i748wsl2ln3d8863ydsczsyqk7nyaxm"))))
-                        ("1220c15e72eadd0d9085a8af134904d9a0f5dfcbed5f606ad60edc60ebeccd9706bb"
-                         #$(origin
-                             ; "oniguruma"
-                             (method url-fetch)
-                             (uri "https://github.com/kkos/oniguruma/archive/refs/tags/v6.9.9.tar.gz")
-                             (sha256
-                              (base32 "187jk4fxdkzc0wrcx4kdy4v6p1snwmv8r97i1d68yi3q5qha26h0"))))
-                        ("12205c83b8311a24b1d5ae6d21640df04f4b0726e314337c043cde1432758cbe165b"
-                         #$(origin
-                             ; "highway"
-                             (method url-fetch)
-                             (uri "https://github.com/google/highway/archive/refs/tags/1.1.0.tar.gz")
-                             (sha256
-                              (base32 "1jgpcqc3s6z8qjy7ghy4089p9wp3fd188w7ck05yg25m752qnjim"))))
-                        ("1220b81f6ecfb3fd222f76cf9106fecfa6554ab07ec7fdc4124b9bb063ae2adf969d"
-                         #$(origin
-                             ; "freetype"
-                             (method url-fetch)
-                             (uri "https://github.com/freetype/freetype/archive/refs/tags/VER-2-13-2.tar.gz")
-                             (sha256
-                              (base32 "035r5bypzapa1x7za7lpvpkz58fxynz4anqzbk8705hmspsh2wj2"))))
-                        ("1220aa013f0c83da3fb64ea6d327f9173fa008d10e28bc9349eac3463457723b1c66"
-                         #$(origin
-                             ; "libpng"
-                             (method url-fetch)
-                             (uri "https://github.com/glennrp/libpng/archive/refs/tags/v1.6.43.tar.gz")
-                             (sha256
-                              (base32 "0fm0y7543w2gx5sz3zg9i46x1am51c77a554r0zqwpphdjs9bk7y"))))
-                        ("1220b8588f106c996af10249bfa092c6fb2f35fbacb1505ef477a0b04a7dd1063122"
-                         #$(origin
-                             ; "harfbuzz"
-                             (method url-fetch)
-                             (uri "https://github.com/harfbuzz/harfbuzz/archive/refs/tags/8.4.0.tar.gz")
-                             (sha256
-                              (base32 "0mk574w6i1zb4454iawvvhsns0hkh80px36fs559819vh64s074z"))))
-                        ("1220fed0c74e1019b3ee29edae2051788b080cd96e90d56836eea857b0b966742efb"
-                         #$(origin
-                             ; "zlib"
-                             (method url-fetch)
-                             (uri "https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz")
-                             (sha256
-                              (base32 "0p6h2i9ajdp46lckdpibfqy4vz5nh5r22bqq96mp41k0ydiqis0p"))))
-                        ("12201278a1a05c0ce0b6eb6026c65cd3e9247aa041b1c260324bf29cee559dd23ba1"
-                         #$(origin
-                             ; "glslang"
-                             (method url-fetch)
-                             (uri "https://github.com/KhronosGroup/glslang/archive/refs/tags/14.2.0.tar.gz")
-                             (sha256
-                              (base32 "1dcpm70fhxk07vk37f5l0hb9gxfv6pjgbqskk8dfbcwwa2xyv8hl"))))
-                        ("1220446be831adcca918167647c06c7b825849fa3fba5f22da394667974537a9c77e"
-                         #$(origin
-                             ; "sentry"
-                             (method url-fetch)
-                             (uri "https://github.com/getsentry/sentry-native/archive/refs/tags/0.7.8.tar.gz")
-                             (sha256
-                              (base32 "1pqqqcin8nw398rvn187dfqlab4vikdssiry14qqs6nnr1y4kiia"))))
-                        ("12200984439edc817fbcbbaff564020e5104a0d04a2d0f53080700827052de700462"
-                         #$(origin
-                             ; "wuffs"
-                             (method url-fetch)
-                             (uri "https://github.com/google/wuffs/archive/refs/tags/v0.4.0-alpha.8.tar.gz")
-                             (sha256
-                              (base32 "0i7k5ffigicibrv2kw3psng0awz308wk9bpdgmgrcfm2hqlyjxrz"))))
-                        ("12207831bce7d4abce57b5a98e8f3635811cfefd160bca022eb91fe905d36a02cf25"
-                         #$(origin
-                             ; "ziglyph"
-                             (method url-fetch)
-                             (uri "https://deps.files.ghostty.org/ziglyph-b89d43d1e3fb01b6074bc1f7fc980324b04d26a5.tar.gz")
-                             (sha256
-                              (base32 "1ngkyc81gqqfkgccxx4hj4w4kb3xk0ng7z73bwihbwbdw7rvvivj"))))
-                        ("1220cc25b537556a42b0948437c791214c229efb78b551c80b1e9b18d70bf0498620"
-                         #$(origin
-                             ; "iterm2_themes"
-                             (method url-fetch)
-                             (uri "https://github.com/mbadolato/iTerm2-Color-Schemes/archive/e030599a6a6e19fcd1ea047c7714021170129d56.tar.gz")
-                             (sha256
-                              (base32 "14d0axwa2hadz39k4vm7gdaqhngqcw2nd2dvfz89wzfd987s6lc4"))))
-                        ("122055beff332830a391e9895c044d33b15ea21063779557024b46169fb1984c6e40"
-                         #$(origin
-                             ; "zg"
-                             (method url-fetch)
-                             (uri "https://codeberg.org/atman/zg/archive/v0.13.2.tar.gz")
-                             (sha256
-                              (base32 "1mnc261y9dc2z69pbv65dx62zr3bnpykkmb2c64x5ayqnr7n27yv"))))
-                        ("1220736fa4ba211162c7a0e46cc8fe04d95921927688bff64ab5da7420d098a7272d"
-                         #$(origin
-                             ; "glfw"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/glfw/archive/b552c6ec47326b94015feddb36058ea567b87159.tar.gz")
-                             (sha256
-                              (base32 "0da2qj9jlsnwcarc768s08zyx2fnlkvmrvhwaxm23dr6wh05bq11"))))
-                        ("12202adbfecdad671d585c9a5bfcbd5cdf821726779430047742ce1bf94ad67d19cb"
-                         #$(origin
-                             ; "xcode_frameworks"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/xcode-frameworks/archive/69801c154c39d7ae6129ea1ba8fe1afe00585fc8.tar.gz")
-                             (sha256
-                              (base32 "0fnrswx0ahc59cz37qqm9z11021w5h7y3zpxkc4vbrqbrbcwizwq"))))
-                        ("122004bfd4c519dadfb8e6281a42fc34fd1aa15aea654ea8a492839046f9894fa2cf"
-                         #$(origin
-                             ; "vulkan_headers"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/vulkan-headers/archive/04c8a0389d5a0236a96312988017cd4ce27d8041.tar.gz")
-                             (sha256
-                              (base32 "0mgqhrvavvrm3nm4yihyi4slr125mma9z16f72j5n730wx3fpv1b"))))
-                        ("1220b3164434d2ec9db146a40bf3a30f490590d68fa8529776a3138074f0da2c11ca"
-                         #$(origin
-                             ; "wayland_headers"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/wayland-headers/archive/5f991515a29f994d87b908115a2ab0b899474bd1.tar.gz")
-                             (sha256
-                              (base32 "00jx7w2vz1bdddpx239hkg76jqjjwmflsm8px5nlcam7k0nsan5q"))))
-                        ("122089c326186c84aa2fd034b16abc38f3ebf4862d9ae106dc1847ac44f557b36465"
-                         #$(origin
-                             ; "x11_headers"
-                             (method url-fetch)
-                             (uri "https://github.com/mitchellh/x11-headers/archive/2ffbd62d82ff73ec929dd8de802bc95effa0ef88.tar.gz")
-                             (sha256
-                              (base32 "1rrvyidabdrkvax5s0mz0i122gc0z5fvl12w6wcf7z6qcip7c58j"))))
-                        ("12207fd37bb8251919c112dcdd8f616a491857b34a451f7e4486490077206dc2a1ea"
-                         #$(origin
-                             ; "breakpad"
-                             (method url-fetch)
-                             (uri "https://github.com/getsentry/breakpad/archive/b99f444ba5f6b98cac261cbb391d8766b34a5918.tar.gz")
-                             (sha256
-                              (base32 "1nbadlml3r982bz1wyp17w33hngzkb07f47nrrk0g68s7na9ijkc")))))))))))
-      (native-inputs
-       (list `(,glib "bin")
-             ncurses
-             pandoc
-             pkg-config
-             tar))
-      (inputs
-       (list bzip2
-             expat
-             fontconfig
-             freetype
-             glslang
-             harfbuzz
-             libadwaita
-             libglvnd
-             libpng
-             libx11
-             libxcursor
-             libxi
-             libxrandr
-             oniguruma
-             zlib))
-      (native-search-paths
-       ;; FIXME: This should only be located in 'ncurses'.  Nonetheless it is
-       ;; provided for usability reasons.  See <https://bugs.gnu.org/22138>.
-       (list (search-path-specification
-              (variable "TERMINFO_DIRS")
-              (files '("share/terminfo")))))
-      (home-page "https://www.ghossty.org/")
-      (synopsis "Fast, feature-rich, and cross-platform terminal
-  emulator that uses platform-native UI and GPU acceleration.")
-      (description
-       "Ghostty is a terminal emulator that differentiates itself by
-  being fast, feature-rich, and native. While there are many excellent
-  terminal emulators available, they all force you to choose between
-  speed, features, or native UIs. Ghostty provides all three.")
-      (license license:expat))))
+  (package
+    (name "ghostty")
+    (version "1.3.1")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+              (url "https://github.com/ghostty-org/ghostty")
+              (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0d064l17drqcf6bc27jmjxak0n2xqp2mpalakwp3j9mx8yclrmzr"))))
+    (build-system zig-build-system)
+    (arguments
+     (list
+      ;; Ghostty 1.3 requires Zig 0.15.
+      #:zig zig-0.15
+      ;; The tests need /bin/sh and a fontconfig cache.
+      #:tests? #f
+      #:install-source? #f
+      #:zig-release-type "fast"
+      #:zig-build-flags
+      #~(list (string-append "-Dversion-string="
+                             #$(package-version this-package))
+              "-fno-sys=oniguruma"
+              "--system"
+              (string-append (getenv "TMPDIR") "/source/zig-cache")
+              "--search-prefix" #$(this-package-input "libadwaita")
+              "--search-prefix" #$(this-package-input "gtk4-layer-shell")
+              "--search-prefix"
+              (string-append (getenv "TMPDIR") "/source/bzip2"))
+      #:modules
+      '((guix build zig-build-system)
+        (guix build utils)
+        (ice-9 ftw)
+        (ice-9 match)
+        (srfi srfi-26))
+      #:phases
+      #~(modify-phases %standard-phases
+          ;; FreeType links "bzip2", which has no pkg-config file in Guix, so
+          ;; Zig looks for libbzip2.so instead of libbz2.so.
+          (add-after 'unpack 'add-libbzip2
+            (lambda* (#:key inputs #:allow-other-keys)
+              (mkdir-p "bzip2/lib")
+              (symlink (search-input-file inputs "lib/libbz2.so")
+                       "bzip2/lib/libbzip2.so")))
+          ;; Unpack each dependency into zig-cache/HASH for "--system".
+          (replace 'unpack-dependencies
+            (lambda _
+              (define (unpack-tarball file directory)
+                ;; Like "zig fetch", drop a top directory holding everything.
+                (mkdir "zig-unpack")
+                (invoke "tar" "-xf" file "-C" "zig-unpack")
+                (match (map (cut string-append "zig-unpack/" <>)
+                            (scandir "zig-unpack"
+                                     (negate (cut member <> '("." "..")))))
+                  (((? file-is-directory? top))
+                   (rename-file top directory)
+                   (rmdir "zig-unpack"))
+                  (_
+                   (rename-file "zig-unpack" directory))))
+
+              (mkdir "zig-cache")
+              (for-each
+               (match-lambda
+                 ((hash source)
+                  (let ((directory (string-append "zig-cache/" hash)))
+                    (if (file-is-directory? source)
+                        (copy-recursively source directory)
+                        (unpack-tarball source directory)))))
+               (list #$@(map (match-lambda
+                               ((hash source)
+                                #~(list #$hash #$source)))
+                             ghostty-zig-dependencies))))))))
+    (native-inputs
+     (list blueprint-compiler
+           gettext-minimal
+           `(,glib "bin")
+           gobject-introspection
+           ncurses
+           pandoc
+           pkg-config
+           ;; For the gobject dependency, a .tar.zst archive.
+           zstd))
+    (inputs
+     (list bzip2
+           fontconfig
+           freetype
+           gtk4-layer-shell
+           harfbuzz
+           libadwaita
+           libpng
+           libx11
+           zlib))
+    (native-search-paths
+     ;; FIXME: This should only be located in 'ncurses'.  Nonetheless it is
+     ;; provided for usability reasons.  See <https://bugs.gnu.org/22138>.
+     (list (search-path-specification
+            (variable "TERMINFO_DIRS")
+            (files '("share/terminfo")))))
+    (home-page "https://ghostty.org/")
+    (synopsis "Fast, feature-rich terminal emulator with a native interface")
+    (description
+     "Ghostty is a terminal emulator that renders with the GPU and uses a
+native GTK interface on Linux.  It supports modern terminal features such as
+the Kitty graphics and keyboard protocols, ligatures, and themes.")
+    (license license:expat)))
