@@ -72,3 +72,41 @@
 GraphQL files.  This package installs the static binary that upstream
 releases for x86_64 Linux with musl.")
     (license (list license:expat license:asl2.0))))
+
+;; mise 2026.4.4 in Guix installs each npm: tool with "npm install -g",
+;; and it does not know the allow_builds and trust_policy_excludes
+;; options of ~/.config/mise/config.toml.  npm then runs the install
+;; script of each dependency.  The preinstall script of ip-set 3, which
+;; webtorrent-cli needs, refuses npm, so the install fails.  Later mise
+;; releases install npm: tools with their own installer, which runs only
+;; the scripts that allow_builds names.  Upstream releases a static musl
+;; binary, which runs without a loader.  This package installs that
+;; binary.  Nix gives the same mise behavior from nixpkgs.
+(define-public mise-bin
+  (package
+    (name "mise-bin")
+    (version "2026.12.16")
+    (source
+     (origin
+       (method url-fetch)
+       (uri (string-append "https://github.com/jdx/mise/releases/download/v"
+                           version "/mise-v" version "-linux-x64-musl.tar.xz"))
+       (sha256
+        (base32 "09lb27d5q1wriyscxybg9ilpag72xmlby4pxvza59hbrd81ry89p"))))
+    (build-system copy-build-system)
+    (arguments
+     (list
+      #:install-plan
+      #~'(("bin/mise" "bin/")
+          ("man/man1/mise.1" "share/man/man1/"))
+      ;; The binary is static.  Strip would change the upstream file.
+      #:strip-binaries? #f))
+    (supported-systems '("x86_64-linux"))
+    (home-page "https://mise.jdx.dev")
+    (synopsis "Manager for development tools, environment variables and tasks")
+    (description
+     "mise installs the versions of language runtimes and command-line tools
+that a project or the user configuration names.  It also sets environment
+variables and runs tasks.  This package installs the static binary that
+upstream releases for x86_64 Linux with musl.")
+    (license license:expat)))
